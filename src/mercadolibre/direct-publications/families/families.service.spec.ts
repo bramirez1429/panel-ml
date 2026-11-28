@@ -26,9 +26,9 @@ describe('FamiliesService', () => {
       'MLA3',
     ]);
     context.items.getMany.mockResolvedValue([
-      { id: 'MLA1' },
-      { id: 'MLA2' },
-      { id: 'MLA3' },
+      { id: 'MLA1', seller_id: 42 },
+      { id: 'MLA2', seller_id: 42 },
+      { id: 'MLA3', seller_id: 42 },
     ]);
 
     const result = await context.service.getFamilyItems(USER_ID, '123456789');
@@ -55,6 +55,36 @@ describe('FamiliesService', () => {
       ['MLA1', 'MLA2', 'MLA3'],
       'token',
     );
+  });
+
+  it('usa los recursos alternativos oficiales si el recurso por sitio devuelve 403', async () => {
+    const context = createService();
+    context.api.get.mockRejectedValueOnce(new ForbiddenException())
+      .mockResolvedValueOnce({ family_id: 123456789, domain_id: 'MLA-SHIRTS', user_id: 42 })
+      .mockResolvedValueOnce({ family_id: 123456789, user_products_ids: ['MLAU1'] });
+    context.search.searchByUserProductIds.mockResolvedValue(['MLA1']);
+    context.items.getMany.mockResolvedValue([{ id: 'MLA1', seller_id: 42 }]);
+    const result = await context.service.getFamilyItems(USER_ID, '123456789');
+    expect(result.itemIds).toEqual(['MLA1']);
+    expect(context.api.get).toHaveBeenNthCalledWith(2, '/user-products-families/123456789', 'token');
+    expect(context.api.get).toHaveBeenNthCalledWith(3, '/user-products-families/123456789/user-products', 'token');
+  });
+
+  it('rechaza el fallback si el propietario no es el seller conectado', async () => {
+    const context = createService();
+    context.api.get.mockRejectedValueOnce(new ForbiddenException())
+      .mockResolvedValueOnce({ family_id: 123456789, domain_id: 'MLA-SHIRTS', user_id: 999 });
+    await expect(context.service.getFamilyItems(USER_ID, '123456789')).rejects.toThrow(ForbiddenException);
+    expect(context.api.get).toHaveBeenCalledTimes(2);
+    expect(context.search.searchByUserProductIds).not.toHaveBeenCalled();
+  });
+
+  it('rechaza ítems de otro vendedor aunque aparezcan en el multiget', async () => {
+    const context = createService();
+    context.api.get.mockResolvedValue({ family_id: 123456789, site_id: 'MLA', user_id: 42, user_products_ids: ['MLAU1'] });
+    context.search.searchByUserProductIds.mockResolvedValue(['MLA1']);
+    context.items.getMany.mockResolvedValue([{ id: 'MLA1', seller_id: 999 }]);
+    await expect(context.service.getFamilyItems(USER_ID, '123456789')).rejects.toThrow(ForbiddenException);
   });
 
   it('propaga family inexistente sin buscar MLA ni items', async () => {
