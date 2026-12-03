@@ -250,12 +250,24 @@ export class MercadolibreApiService {
       };
     }
 
-    const data = await readJson(response);
+    const body = await response.text();
+    // ML documenta DELETE de ofertas exitosos con HTTP 200 sin contenido.
+    // Limitar la excepción a ofertas individuales: no aceptar GET vacío ni
+    // descartar un body no vacío con errores de un DELETE masivo.
+    if (response.ok && init.method === 'DELETE' && kind === 'promotion' &&
+        /^\/seller-promotions\/items\/MLA\d+\?/u.test(path) &&
+        new URL(path, MERCADOLIBRE_API_URL).searchParams.has('promotion_type') &&
+        body.trim() === '') {
+      this.logger.log({ operation: 'promotion.delete', status: response.status, emptyBody: true });
+      return { data: undefined as T, headers: response.headers };
+    }
+    const data = readJson(body);
 
     if (data === INVALID_JSON) {
       if (!response.ok) {
         throwWithRetryAfter(response.status, kind, undefined, response.headers);
       }
+      if (kind === 'promotion') this.logger.warn({ operation: init.method, status: response.status, emptyBody: body.trim() === '', invalidJson: true });
       throw new BadGatewayException(
         'Mercado Libre devolvi\u00f3 una respuesta inv\u00e1lida',
       );
@@ -361,9 +373,9 @@ function parseRetryAfter(value: string | null): number | undefined {
 }
 
 /** Lee JSON sin ocultar errores de parseo. */
-async function readJson(response: Response): Promise<unknown> {
+function readJson(body: string): unknown {
   try {
-    return (await response.json()) as unknown;
+    return JSON.parse(body) as unknown;
   } catch {
     return INVALID_JSON;
   }
