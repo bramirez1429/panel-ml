@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { promotionMatchesRequest } from './promotion-candidate.helpers';
+import { promotionMatchesRequest, findConfirmedParticipation } from './promotion-candidate.helpers';
 
 describe('promotionMatchesRequest', () => {
   const request = {
@@ -67,5 +67,20 @@ describe('promotionMatchesRequest', () => {
         true,
       ),
     ).toBe(false);
+  });
+});
+
+describe('confirmación de SMART', () => {
+  const request = { type: 'SMART', promotionId: 'P-MLA1', offerId: 'CANDIDATE-MLA1-99' } as const;
+  const offer = { id: 'P-MLA1', type: 'SMART', status: 'started', offer_id: 'OFFER-MLA1-123', price: 100 };
+  it('reconoce una oferta creada única de la campaña solicitada', () => {
+    expect(findConfirmedParticipation({ active: [offer], pending: [] }, request)).toEqual({ promotion: offer, status: 'started' });
+  });
+  it('no confunde otras campañas ni confirma ofertas ambiguas', () => {
+    expect(findConfirmedParticipation({ active: [{ ...offer, id: 'P-MLA2' }], pending: [] }, request)).toBeNull();
+    expect(findConfirmedParticipation({ active: [offer, { ...offer, offer_id: 'OFFER-MLA1-456' }], pending: [] }, request)).toBeNull();
+  });
+  it('no relaja la validación del candidato enviado', () => {
+    expect(promotionMatchesRequest({ ...offer, status: 'candidate' }, request, true)).toBe(false);
   });
 });

@@ -19,7 +19,17 @@ export function findConfirmedParticipation(
   const pending = promotions.pending.find((promotion) =>
     promotionMatchesRequest(promotion, request),
   );
-  return pending ? { promotion: pending, status: 'pending' } : null;
+  if (pending) return { promotion: pending, status: 'pending' };
+  // SMART puede crear un OFFER distinto del CANDIDATE enviado en el POST.
+  // Solo reconciliar cuando el ítem consultado tiene una única oferta de
+  // esa misma campaña, y la solicitud original identificaba un candidato.
+  if (request.type !== 'SMART' || !request.offerId.startsWith('CANDIDATE-')) return null;
+  const matches = [
+    ...promotions.active.map(promotion => ({ promotion, status: 'started' as const })),
+    ...promotions.pending.map(promotion => ({ promotion, status: 'pending' as const })),
+  ].filter(({ promotion }) => promotion.type === 'SMART' && promotion.id === request.promotionId &&
+    [promotion.offer_id, promotion.ref_id].some(id => typeof id === 'string' && id.startsWith('OFFER-')));
+  return matches.length === 1 ? matches[0] : null;
 }
 
 export function findRequestedCandidate(
