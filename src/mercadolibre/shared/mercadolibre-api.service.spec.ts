@@ -294,6 +294,18 @@ describe('MercadolibreApiService', () => {
     });
   });
 
+  it('acepta DELETE individual de promoción 200 sin body pero no un GET vacío', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 200 }))
+      .mockResolvedValueOnce(new Response('not-json', { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 500 }));
+    const path = '/seller-promotions/items/MLA1?promotion_type=SMART&app_version=v2';
+    await expect(service.delete(path, 'token', 'promotion')).resolves.toBeUndefined();
+    await expect(service.get(path, 'token', 'promotion')).rejects.toMatchObject({ status: 502 });
+    await expect(service.delete(path, 'token', 'promotion')).rejects.toMatchObject({ status: 502 });
+    await expect(service.delete(path, 'token', 'promotion')).rejects.toMatchObject({ status: 502 });
+  });
+
   it('sanea campos privados de objetos anidados', () => {
     expect(
       sanitizeMercadoLibreData({
