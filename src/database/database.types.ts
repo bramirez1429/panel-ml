@@ -483,11 +483,12 @@ export type TikTokLiveOrderRow = {
   province: string;
   postal_code: string;
   payment_status: 'PENDING' | 'PAID' | 'CANCELLED';
+  shipping_status: 'PENDING' | 'CANCELLED' | 'DELIVERED';
   revision: number;
   created_at: string;
   updated_at: string;
 };
-type TikTokLiveOrderInsert = Omit<TikTokLiveOrderRow, 'id' | 'revision' | 'created_at' | 'updated_at' | 'neighborhood' | 'reference' | 'customer_document' | 'customer_email'> & { neighborhood?: string; reference?: string; customer_document?: string; customer_email?: string };
+type TikTokLiveOrderInsert = Omit<TikTokLiveOrderRow, 'id' | 'revision' | 'created_at' | 'updated_at' | 'neighborhood' | 'reference' | 'customer_document' | 'customer_email' | 'shipping_status'> & { neighborhood?: string; reference?: string; customer_document?: string; customer_email?: string; shipping_status?: TikTokLiveOrderRow['shipping_status'] };
 
 export type FlexShippingPriceRow = {
   workspace_id: string;

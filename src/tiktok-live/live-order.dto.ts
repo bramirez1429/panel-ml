@@ -40,6 +40,9 @@ export class LiveOrderDto {
   postal_code!: string;
   @IsIn(['PENDING', 'PAID', 'CANCELLED'])
   payment_status!: TikTokLiveOrderRow['payment_status'];
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(['PENDING', 'CANCELLED', 'DELIVERED'])
+  shipping_status?: TikTokLiveOrderRow['shipping_status'];
 }
 
 export class UpdateLiveOrderDto extends LiveOrderDto {
