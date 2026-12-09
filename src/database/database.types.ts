@@ -475,6 +475,8 @@ export type TikTokLiveOrderRow = {
   shipping_method: 'PENDING' | 'CABA' | 'GBA1' | 'GBA2' | 'CA_BRANCH' | 'CA_HOME' | 'ANDREANI_BRANCH' | 'ANDREANI_HOME' | 'PICKUP';
   shipping_amount: number;
   address: string;
+  neighborhood: string;
+  reference: string;
   locality: string;
   province: string;
   postal_code: string;
@@ -483,7 +485,7 @@ export type TikTokLiveOrderRow = {
   created_at: string;
   updated_at: string;
 };
-type TikTokLiveOrderInsert = Omit<TikTokLiveOrderRow, 'id' | 'revision' | 'created_at' | 'updated_at'>;
+type TikTokLiveOrderInsert = Omit<TikTokLiveOrderRow, 'id' | 'revision' | 'created_at' | 'updated_at' | 'neighborhood' | 'reference'> & { neighborhood?: string; reference?: string };
 
 export type Database = {
   public: {

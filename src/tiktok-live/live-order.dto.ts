@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsNumber, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsIn, IsInt, IsNumber, IsString, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 import type { TikTokLiveOrderRow } from '../database/database.types';
 
 export const SHIPPING_RATES = {
@@ -24,6 +24,10 @@ export class LiveOrderDto {
   shipping_amount!: number;
   @IsString() @MaxLength(300)
   address!: string;
+  @ValidateIf((_object, value) => value !== undefined) @IsString() @MaxLength(120)
+  neighborhood?: string;
+  @ValidateIf((_object, value) => value !== undefined) @IsString() @MaxLength(300)
+  reference?: string;
   @IsString() @MaxLength(120)
   locality!: string;
   @IsString() @MaxLength(120)
