@@ -489,9 +489,22 @@ export type TikTokLiveOrderRow = {
 };
 type TikTokLiveOrderInsert = Omit<TikTokLiveOrderRow, 'id' | 'revision' | 'created_at' | 'updated_at' | 'neighborhood' | 'reference' | 'customer_document' | 'customer_email'> & { neighborhood?: string; reference?: string; customer_document?: string; customer_email?: string };
 
+export type FlexShippingPriceRow = {
+  workspace_id: string;
+  position: number;
+  zone: 'CABA' | 'ZONA 1' | 'ZONA 2' | 'ZONA 3';
+  locality: string;
+  amount: number;
+  revision: number;
+  updated_at: string;
+};
+type FlexPriceEditorRow = { workspace_id: string; user_id: string };
+
 export type Database = {
   public: {
     Tables: {
+      flex_shipping_prices: Table<FlexShippingPriceRow, FlexShippingPriceRow>;
+      flex_shipping_price_editors: Table<FlexPriceEditorRow, FlexPriceEditorRow>;
       tiktok_live_orders: Table<TikTokLiveOrderRow, TikTokLiveOrderInsert & { revision?: number; updated_at?: string }>;
       users: Table<UserRow, UserInsert>;
       workspaces: Table<WorkspaceRow, WorkspaceInsert>;
