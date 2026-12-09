@@ -469,6 +469,8 @@ export type TikTokLiveOrderRow = {
   workspace_id: string;
   customer_name: string;
   phone: string;
+  customer_document: string;
+  customer_email: string;
   purchase_type: 'PRENDA' | 'PACK' | 'MIXTO';
   detail: string;
   subtotal: number;
@@ -485,7 +487,7 @@ export type TikTokLiveOrderRow = {
   created_at: string;
   updated_at: string;
 };
-type TikTokLiveOrderInsert = Omit<TikTokLiveOrderRow, 'id' | 'revision' | 'created_at' | 'updated_at' | 'neighborhood' | 'reference'> & { neighborhood?: string; reference?: string };
+type TikTokLiveOrderInsert = Omit<TikTokLiveOrderRow, 'id' | 'revision' | 'created_at' | 'updated_at' | 'neighborhood' | 'reference' | 'customer_document' | 'customer_email'> & { neighborhood?: string; reference?: string; customer_document?: string; customer_email?: string };
 
 export type Database = {
   public: {
