@@ -464,9 +464,31 @@ export type VariantChannelLinkInsert = Omit<
   updated_at?: string;
 };
 
+export type TikTokLiveOrderRow = {
+  id: number;
+  workspace_id: string;
+  customer_name: string;
+  phone: string;
+  purchase_type: 'PRENDA' | 'PACK' | 'MIXTO';
+  detail: string;
+  subtotal: number;
+  shipping_method: 'PENDING' | 'CABA' | 'GBA1' | 'GBA2' | 'CA_BRANCH' | 'CA_HOME' | 'ANDREANI_BRANCH' | 'ANDREANI_HOME' | 'PICKUP';
+  shipping_amount: number;
+  address: string;
+  locality: string;
+  province: string;
+  postal_code: string;
+  payment_status: 'PENDING' | 'PAID' | 'CANCELLED';
+  revision: number;
+  created_at: string;
+  updated_at: string;
+};
+type TikTokLiveOrderInsert = Omit<TikTokLiveOrderRow, 'id' | 'revision' | 'created_at' | 'updated_at'>;
+
 export type Database = {
   public: {
     Tables: {
+      tiktok_live_orders: Table<TikTokLiveOrderRow, TikTokLiveOrderInsert & { revision?: number; updated_at?: string }>;
       users: Table<UserRow, UserInsert>;
       workspaces: Table<WorkspaceRow, WorkspaceInsert>;
       workspace_members: Table<
