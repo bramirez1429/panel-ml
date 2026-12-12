@@ -9,6 +9,7 @@ import { SalesCurveService } from './sales-curve.service';
 import { SalesSyncService } from './sales-sync.service';
 import { SalesPersistenceModule } from './sales-persistence.module';
 import { SalesController } from './sales.controller';
+import { TodaySalesController, TodaySalesService } from './today-sales.service';
 import { ShipmentImagesController } from './shipment-images.controller';
 import { MercadolibreShipmentsController, MercadolibreShipmentsService } from './mercadolibre-shipments.service';
 import { SalesOperationsController, SalesOperationsService } from './sales-operations.service';
@@ -25,10 +26,11 @@ import { VariantLinkService } from './variant-link.service';
     SalesPersistenceModule,
     WorkspaceModule,
   ],
-  controllers: [SalesController, SalesOperationsController, MercadolibreShipmentsController, ShipmentImagesController],
+  controllers: [SalesController, SalesOperationsController, MercadolibreShipmentsController, ShipmentImagesController, TodaySalesController],
   providers: [
     SupabaseService,
     SalesOperationsService,
+    TodaySalesService,
     MercadolibreShipmentsService,
     MercadolibreCurveService,
     MercadolibreSalesBackfillService,
