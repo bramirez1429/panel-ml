@@ -1,4 +1,4 @@
-import { groupLiveOrders, shipmentLogistic, shipmentStage, terminalShipmentDate } from './mercadolibre-shipments.service';
+import { groupLiveOrders, shipmentLogistic, shipmentStage, shouldFetchShipmentSla, terminalShipmentDate } from './mercadolibre-shipments.service';
 
 describe('gestión de envíos', () => {
   const today = '2026-11-25';
@@ -12,6 +12,19 @@ describe('gestión de envíos', () => {
     expect(shipmentStage('shipped', 'self_service', null, today)).toBe('TRANSIT');
     expect(shipmentStage('delivered', 'drop_off', null, today)).toBe('FINISHED');
     expect(shipmentStage('handling', 'fulfillment', null, today)).toBe('MANAGED');
+  });
+  it('recupera el SLA de envíos despachados y finalizados sin cambiar su etapa', () => {
+    for (const status of ['pending', 'handling', 'ready_to_ship', 'shipped', 'in_transit', 'delivered', 'not_delivered', 'returned']) {
+      expect(shouldFetchShipmentSla(status, 'drop_off')).toBe(true);
+    }
+    expect(shipmentStage('shipped', 'drop_off', '2026-11-24T20:00:00Z', today)).toBe('TRANSIT');
+    expect(shipmentStage('delivered', 'drop_off', '2026-11-24T20:00:00Z', today)).toBe('FINISHED');
+  });
+  it('evita consultar SLA de cancelados, Full y estados desconocidos', () => {
+    expect(shouldFetchShipmentSla('cancelled', 'drop_off')).toBe(false);
+    expect(shouldFetchShipmentSla('delivered', 'fulfillment')).toBe(false);
+    expect(shouldFetchShipmentSla(null, 'drop_off')).toBe(false);
+    expect(shouldFetchShipmentSla('unknown', 'drop_off')).toBe(false);
   });
   it('agrupa dos órdenes en un solo paquete, sin duplicar registros', () => {
     const first = { orderId: '1', shipmentId: '100', soldAt: '2026-11-24T23:00:00Z', lines: [], cancelled: false, cancelledAt: null, completedAt: null };

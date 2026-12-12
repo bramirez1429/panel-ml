@@ -42,6 +42,12 @@ export function shipmentStage(status: string | null, logistic: string | null, de
   const day = argentinaDay(new Date(deadline));
   return day < today ? 'OVERDUE' : day === today ? 'TODAY' : 'UPCOMING';
 }
+/** Consulta el plazo comprometido también después del despacho; ML no ofrece SLA para cancelados ni Full. */
+export function shouldFetchShipmentSla(status: string | null, logistic: string | null): boolean {
+  return Boolean(status && status !== 'cancelled' && logistic !== 'fulfillment' &&
+    (PENDING.has(status) || TRANSIT.has(status) || FINAL.has(status)));
+}
+
 export function terminalShipmentDate(raw: Record<string, unknown>, status: string | null): string | null {
   if (!status || !FINAL.has(status) || !isObject(raw.status_history)) return null;
   return iso(raw.status_history['date_' + status]);
@@ -180,7 +186,7 @@ export class MercadolibreShipmentsService {
             if (!isObject(raw)) throw new Error('invalid shipment');
             status = text(raw.status); substatus = text(raw.substatus); logistic = shipmentLogistic(raw);
             terminalAt = terminalShipmentDate(raw, status);
-            if (status && PENDING.has(status) && logistic !== 'fulfillment' && !(status === 'ready_to_ship' && substatus && DISPATCHED_SUBSTATUS.has(substatus))) {
+            if (shouldFetchShipmentSla(status, logistic)) {
               try {
                 const sla = await this.api.get<unknown>('/shipments/' + group.shipmentId + '/sla', accessToken, undefined, { timeoutMs: API_TIMEOUT });
                 if (isObject(sla)) { deadline = iso(sla.expected_date); slaStatus = text(sla.status); }
