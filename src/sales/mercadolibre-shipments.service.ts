@@ -8,6 +8,7 @@ import { SupabaseService } from '../database/supabase.service';
 import { WorkspaceRepository } from '../workspaces/workspace.repository';
 import { argentinaDay } from './sales-operations.service';
 import { isObject, text, attributeKind } from './variant-normalization';
+import { enrichShipmentImages, secureShipmentImage } from './shipment-images';
 
 const DAYS = 60;
 const MAX_ORDERS = 200;
@@ -157,7 +158,8 @@ export class MercadolibreShipmentsService {
           for (const line of order.lines) {
             const saved = stored.data?.find(s => s.external_order_id === order.orderId && s.ml_item_id === line.itemId && s.ml_variation_id === line.variationId);
             line.sku ??= saved?.sku ?? null; line.color ??= saved?.color ?? null;
-            line.size ??= saved?.size ?? null; line.imageUrl ??= saved?.image_url ?? null;
+            line.size ??= saved?.size ?? null;
+            line.imageUrl = secureShipmentImage(saved?.image_url) ?? secureShipmentImage(line.imageUrl);
           }
         }
       }
@@ -203,6 +205,10 @@ export class MercadolibreShipmentsService {
       for (let i = 0; i < groups.length; i += CONCURRENCY) {
         shipments.push(...await Promise.all(groups.slice(i, i + CONCURRENCY).map(resolveGroup)));
       }
+      // Prioriza fotos de despachos visibles (ayer en adelante), sin bloquear por imágenes faltantes.
+      const yesterday = argentinaDay(new Date(Date.now() - 86400000));
+      await enrichShipmentImages(this.api, accessToken, shipments.filter(s => s.deadline && argentinaDay(new Date(s.deadline)) >= yesterday)
+        .flatMap(s => s.orders.flatMap(o => o.lines)), started + 45000);
       const failed = shipments.filter(s => s.issue !== null).length;
       this.logger.log('Envíos: ' + orders.length + ' órdenes, ' + shipments.length + ' grupos, ' + failed + ' por revisar');
       return { today, fetchedAt: new Date().toISOString(), days: DAYS, truncated, unparsed, preparationUnavailable, cancellationUnavailable, shipments };
