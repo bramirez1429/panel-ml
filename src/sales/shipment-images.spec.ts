@@ -1,4 +1,4 @@
-import { secureShipmentImage, shipmentItemImage } from './shipment-images';
+import { secureShipmentImage, shipmentItemImage, shipmentImageCandidates } from './shipment-images';
 
 describe('shipment images', () => {
   const item = { pictures: [
@@ -13,6 +13,10 @@ describe('shipment images', () => {
   it('recupera una imagen de la publicación si no hay foto guardada', () => {
     expect(shipmentItemImage(item, { itemId: 'MLA1', variationId: null, imageUrl: null }))
       .toBe('https://http2.mlstatic.com/general.jpg');
+  });
+  it('devuelve candidatos de la variante primero y sin duplicados', () => {
+    expect(shipmentImageCandidates({ ...item, thumbnail: 'http://http2.mlstatic.com/general.jpg' }, '12'))
+      .toEqual(['https://http2.mlstatic.com/red.jpg', 'https://http2.mlstatic.com/general.jpg']);
   });
   it('normaliza enlaces antiguos y no inventa una imagen', () => {
     expect(secureShipmentImage('http://http2.mlstatic.com/p.jpg')).toBe('https://http2.mlstatic.com/p.jpg');

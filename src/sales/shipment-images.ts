@@ -51,3 +51,15 @@ export async function enrichShipmentImages(api: MercadolibreApiService, accessTo
     if (item) line.imageUrl = shipmentItemImage(item, line);
   }
 }
+
+/** Devuelve candidatos únicos, con prioridad para las fotos de la variante. */
+export function shipmentImageCandidates(raw: Record<string, unknown>, variationId: string | null): string[] {
+  const pictures = Array.isArray(raw.pictures) ? raw.pictures.filter(isObject) : [];
+  const variations = Array.isArray(raw.variations) ? raw.variations.filter(isObject) : [];
+  const variant = variationId ? variations.find(v => String(v.id) === variationId) : undefined;
+  const ids = Array.isArray(variant?.picture_ids) ? variant.picture_ids.map(String) : [];
+  const ordered = [...ids.flatMap(id => pictures.filter(p => String(p.id) === id)), ...pictures];
+  const urls = ordered.flatMap(p => [secureShipmentImage(p.secure_url), secureShipmentImage(p.url)]);
+  urls.push(secureShipmentImage(raw.secure_thumbnail), secureShipmentImage(raw.thumbnail));
+  return [...new Set(urls.filter((url): url is string => Boolean(url)))];
+}
