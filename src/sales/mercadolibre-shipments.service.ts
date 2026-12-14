@@ -59,7 +59,9 @@ export function shipmentLogistic(raw: Record<string, unknown>): string | null {
 }
 export function shipmentBuyerName(raw: Record<string, unknown>): string | null {
   const buyer = isObject(raw.buyer) ? raw.buyer : {};
-  return [text(buyer.first_name), text(buyer.last_name)].filter(Boolean).join(' ').trim() || null;
+  const name = [text(buyer.first_name), text(buyer.last_name)].filter(Boolean).join(' ').trim();
+  const nickname = text(buyer.nickname);
+  return name && name.toLocaleLowerCase() !== nickname?.toLocaleLowerCase() ? name : null;
 }
 export function shipmentBuyerNickname(raw: Record<string, unknown>): string | null {
   return isObject(raw.buyer) ? text(raw.buyer.nickname) : null;
@@ -67,7 +69,8 @@ export function shipmentBuyerNickname(raw: Record<string, unknown>): string | nu
 export function shipmentRecipientName(raw: Record<string, unknown>): string | null {
   const destination = isObject(raw.destination) ? raw.destination : {};
   const legacy = isObject(raw.receiver_address) ? raw.receiver_address : {};
-  return text(destination.receiver_name) ?? text(legacy.receiver_name);
+  const nested = isObject(destination.receiver_address) ? destination.receiver_address : {};
+  return text(destination.receiver_name) ?? text(nested.receiver_name) ?? text(legacy.receiver_name);
 }
 function orderFromApi(raw: Record<string, unknown>) {
   const orderId = id(raw.id);
@@ -167,7 +170,10 @@ export class MercadolibreShipmentsService {
         if (workflow.error) preparationUnavailable = true;
         for (const order of orders.filter(o => batch.includes(o.orderId))) {
           order.completedAt = workflow.data?.find(w => w.external_order_id === order.orderId)?.completed_at ?? null;
-          order.buyerName ??= stored.data?.find(s => s.external_order_id === order.orderId && text(s.buyer_name))?.buyer_name?.trim() || null;
+          // La ingesta de Mercado Libre guarda buyer.nickname en buyer_name.
+          // Es un alias histórico, nunca una fuente de nombre real.
+          order.buyerNickname ??= stored.data?.find(s => s.external_order_id === order.orderId && text(s.buyer_name))?.buyer_name?.trim() || null;
+          if (order.buyerName?.toLocaleLowerCase() === order.buyerNickname?.toLocaleLowerCase()) order.buyerName = null;
           for (const line of order.lines) {
             const saved = stored.data?.find(s => s.external_order_id === order.orderId && s.ml_item_id === line.itemId && s.ml_variation_id === line.variationId);
             line.sku ??= saved?.sku ?? null; line.color ??= saved?.color ?? null;

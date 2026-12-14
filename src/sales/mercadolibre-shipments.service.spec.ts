@@ -5,11 +5,13 @@ describe('gestión de envíos', () => {
   it('conserva el nombre informado y distingue comprador de destinatario', () => {
     expect(shipmentBuyerName({ buyer: { first_name: 'Ana', last_name: 'Pérez' } })).toBe('Ana Pérez');
     expect(shipmentBuyerName({ buyer: { nickname: 'usuario' } })).toBeNull();
+    expect(shipmentBuyerName({ buyer: { first_name: 'USUARIO', nickname: 'usuario' } })).toBeNull();
     expect(shipmentBuyerNickname({ buyer: { nickname: ' usuario ' } })).toBe('usuario');
     expect(shipmentBuyerNickname({ buyer: { first_name: 'Ana' } })).toBeNull();
     expect(shipmentRecipientName({ receiver_address: { receiver_name: 'María Pérez' } })).toBe('María Pérez');
     expect(shipmentRecipientName({ destination: { receiver_name: 'Ana Pérez' } })).toBe('Ana Pérez');
     expect(shipmentRecipientName({ destination: {}, receiver_address: { receiver_name: 'María Pérez' } })).toBe('María Pérez');
+    expect(shipmentRecipientName({ destination: { receiver_address: { receiver_name: 'Ana Pérez' } } })).toBe('Ana Pérez');
     expect(shipmentRecipientName({})).toBeNull();
   });
   it('clasifica por el vencimiento SLA en Argentina, no por la venta', () => {
