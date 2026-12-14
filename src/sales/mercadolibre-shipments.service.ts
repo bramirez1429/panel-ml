@@ -57,6 +57,13 @@ export function shipmentLogistic(raw: Record<string, unknown>): string | null {
   if (text(raw.logistic_type)) return text(raw.logistic_type);
   return isObject(raw.logistic) ? text(raw.logistic.type) : null;
 }
+export function shipmentBuyerName(raw: Record<string, unknown>): string | null {
+  const buyer = isObject(raw.buyer) ? raw.buyer : {};
+  return [text(buyer.first_name), text(buyer.last_name)].filter(Boolean).join(' ').trim() || null;
+}
+export function shipmentRecipientName(raw: Record<string, unknown>): string | null {
+  return isObject(raw.receiver_address) ? text(raw.receiver_address.receiver_name)?.trim() || null : null;
+}
 function orderFromApi(raw: Record<string, unknown>) {
   const orderId = id(raw.id);
   const soldAt = iso(raw.date_closed) ?? iso(raw.date_created);
@@ -73,7 +80,7 @@ function orderFromApi(raw: Record<string, unknown>) {
       color: attr('color'), size: attr('size'), quantity, unitPrice: money(line.unit_price),
       currency: text(line.currency_id) ?? text(raw.currency_id), imageUrl: text(item.thumbnail) }];
   });
-  return { orderId, shipmentId, soldAt, lines, cancelled: raw.status === 'cancelled',
+  return { orderId, shipmentId, soldAt, lines, buyerName: shipmentBuyerName(raw), cancelled: raw.status === 'cancelled',
     cancelledAt: raw.status === 'cancelled' && isObject(raw.cancel_detail) ? iso(raw.cancel_detail.date) : null,
     completedAt: null as string | null };
 }
@@ -149,12 +156,13 @@ export class MercadolibreShipmentsService {
         const [workflow, stored] = await Promise.all([
           db.from('sales_order_workflow').select('external_order_id,completed_at')
             .eq('workspace_id', workspace.id).eq('channel', 'MERCADOLIBRE').in('external_order_id', batch),
-          db.from('recent_sales').select('external_order_id,ml_item_id,ml_variation_id,sku,color,size,image_url')
+          db.from('recent_sales').select('external_order_id,ml_item_id,ml_variation_id,sku,color,size,image_url,buyer_name')
             .eq('user_id', connection.user_id).eq('channel', 'MERCADOLIBRE').in('external_order_id', batch),
         ]);
         if (workflow.error) preparationUnavailable = true;
         for (const order of orders.filter(o => batch.includes(o.orderId))) {
           order.completedAt = workflow.data?.find(w => w.external_order_id === order.orderId)?.completed_at ?? null;
+          order.buyerName ??= stored.data?.find(s => s.external_order_id === order.orderId && text(s.buyer_name))?.buyer_name?.trim() || null;
           for (const line of order.lines) {
             const saved = stored.data?.find(s => s.external_order_id === order.orderId && s.ml_item_id === line.itemId && s.ml_variation_id === line.variationId);
             line.sku ??= saved?.sku ?? null; line.color ??= saved?.color ?? null;
@@ -169,6 +177,7 @@ export class MercadolibreShipmentsService {
         let deadline: string | null = null, slaStatus: string | null = null;
         let issue: string | null = null;
         let terminalAt: string | null = null;
+        let recipientName: string | null = null;
         if (group.orders.every(o => o.cancelled)) {
           status = 'cancelled';
           terminalAt = group.orders.flatMap(o => o.cancelledAt ? [o.cancelledAt] : []).sort().at(-1) ?? null;
@@ -176,7 +185,7 @@ export class MercadolibreShipmentsService {
           if (!terminalAt && group.shipmentId && Date.now() - started <= 35000) {
             try {
               const raw = await this.api.get<unknown>('/shipments/' + group.shipmentId, accessToken, undefined, { timeoutMs: API_TIMEOUT, formatNew: true });
-              if (isObject(raw)) { terminalAt = terminalShipmentDate(raw, 'cancelled'); logistic = shipmentLogistic(raw); }
+              if (isObject(raw)) { terminalAt = terminalShipmentDate(raw, 'cancelled'); logistic = shipmentLogistic(raw); recipientName = shipmentRecipientName(raw); }
             } catch { /* la fecha queda desconocida */ }
           }
         }
@@ -188,6 +197,7 @@ export class MercadolibreShipmentsService {
             if (!isObject(raw)) throw new Error('invalid shipment');
             status = text(raw.status); substatus = text(raw.substatus); logistic = shipmentLogistic(raw);
             terminalAt = terminalShipmentDate(raw, status);
+            recipientName = shipmentRecipientName(raw);
             if (shouldFetchShipmentSla(status, logistic)) {
               try {
                 const sla = await this.api.get<unknown>('/shipments/' + group.shipmentId + '/sla', accessToken, undefined, { timeoutMs: API_TIMEOUT });
@@ -198,7 +208,7 @@ export class MercadolibreShipmentsService {
             if (!status) issue = 'Estado de envío no disponible';
           } catch { issue = 'No se pudo consultar el envío'; }
         }
-        return { ...group, status, substatus, logistic, deadline, slaStatus, issue, terminalAt,
+        return { ...group, status, substatus, logistic, deadline, slaStatus, issue, terminalAt, recipientName,
           stage: shipmentStage(status, logistic, deadline, today, substatus) };
       };
       const shipments: Awaited<ReturnType<typeof resolveGroup>>[] = [];
