@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, Body, Controller, Get, Header, Injectable, Logger, Post, ServiceUnavailableException, UseGuards } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, Body, Controller, Get, Header, Injectable, Logger, Post, Query, ServiceUnavailableException, UseGuards } from '@nestjs/common';
 import type { SafeUser } from '../auth/domain/auth.models';
 import { AccessTokenGuard } from '../auth/presentation/access-token.guard';
 import { CurrentUser } from '../auth/presentation/current-user.decorator';
@@ -62,7 +62,9 @@ export function shipmentBuyerName(raw: Record<string, unknown>): string | null {
   return [text(buyer.first_name), text(buyer.last_name)].filter(Boolean).join(' ').trim() || null;
 }
 export function shipmentRecipientName(raw: Record<string, unknown>): string | null {
-  return isObject(raw.receiver_address) ? text(raw.receiver_address.receiver_name)?.trim() || null : null;
+  const destination = isObject(raw.destination) ? raw.destination : {};
+  const legacy = isObject(raw.receiver_address) ? raw.receiver_address : {};
+  return text(destination.receiver_name) ?? text(legacy.receiver_name);
 }
 function orderFromApi(raw: Record<string, unknown>) {
   const orderId = id(raw.id);
@@ -222,6 +224,24 @@ export class MercadolibreShipmentsService {
     });
   }
 
+  /** Recupera únicamente el nombre, comprobando primero la titularidad de la orden. */
+  async customer(userId: string, orderId: string) {
+    return this.tokens.executeWithValidAccessToken(userId, async ({ connection, accessToken }) => {
+      const raw = await this.api.get<unknown>('/orders/' + orderId, accessToken, undefined, { timeoutMs: 6000 });
+      if (!isObject(raw) || id(raw.id) !== orderId || !isObject(raw.seller) ||
+          id(raw.seller.id) !== String(connection.seller_id)) {
+        throw new BadRequestException('Pedido no disponible para esta cuenta');
+      }
+      const buyerName = shipmentBuyerName(raw);
+      if (buyerName) return { buyerName, recipientName: null };
+      const shipmentId = isObject(raw.shipping) ? id(raw.shipping.id) : null;
+      if (!shipmentId) return { buyerName: null, recipientName: null };
+      const shipment = await this.api.get<unknown>('/shipments/' + shipmentId, accessToken, undefined, { timeoutMs: 6000, formatNew: true });
+      if (!isObject(shipment) || id(shipment.id) !== shipmentId) throw new BadGatewayException('Respuesta de envío inválida');
+      return { buyerName: null, recipientName: shipmentRecipientName(shipment) };
+    });
+  }
+
   async complete(userId: string, orderId: string, completed: boolean) {
     const workspace = await this.workspaces.findWorkspaceByUserId(userId);
     await this.tokens.executeWithValidAccessToken(userId, async ({ connection, accessToken }) => {
@@ -247,6 +267,12 @@ export class MercadolibreShipmentsController {
   @Get()
   @Header('Cache-Control', 'no-store')
   list(@CurrentUser() user: SafeUser) { return this.shipments.list(user.id); }
+  @Get('customer')
+  @Header('Cache-Control', 'private, no-store')
+  customer(@CurrentUser() user: SafeUser, @Query('orderId') orderId?: string) {
+    if (typeof orderId !== 'string' || !id(orderId)) throw new BadRequestException('Pedido inválido');
+    return this.shipments.customer(user.id, orderId);
+  }
   @Post('complete')
   complete(@CurrentUser() user: SafeUser, @Body() value: unknown) {
     if (!isObject(value) || typeof value.completed !== 'boolean' || !id(value.orderId)) throw new BadRequestException('Pedido inválido');
