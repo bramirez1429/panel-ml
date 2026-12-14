@@ -61,6 +61,9 @@ export function shipmentBuyerName(raw: Record<string, unknown>): string | null {
   const buyer = isObject(raw.buyer) ? raw.buyer : {};
   return [text(buyer.first_name), text(buyer.last_name)].filter(Boolean).join(' ').trim() || null;
 }
+export function shipmentBuyerNickname(raw: Record<string, unknown>): string | null {
+  return isObject(raw.buyer) ? text(raw.buyer.nickname) : null;
+}
 export function shipmentRecipientName(raw: Record<string, unknown>): string | null {
   const destination = isObject(raw.destination) ? raw.destination : {};
   const legacy = isObject(raw.receiver_address) ? raw.receiver_address : {};
@@ -82,7 +85,7 @@ function orderFromApi(raw: Record<string, unknown>) {
       color: attr('color'), size: attr('size'), quantity, unitPrice: money(line.unit_price),
       currency: text(line.currency_id) ?? text(raw.currency_id), imageUrl: text(item.thumbnail) }];
   });
-  return { orderId, shipmentId, soldAt, lines, buyerName: shipmentBuyerName(raw), cancelled: raw.status === 'cancelled',
+  return { orderId, shipmentId, soldAt, lines, buyerName: shipmentBuyerName(raw), buyerNickname: shipmentBuyerNickname(raw), cancelled: raw.status === 'cancelled',
     cancelledAt: raw.status === 'cancelled' && isObject(raw.cancel_detail) ? iso(raw.cancel_detail.date) : null,
     completedAt: null as string | null };
 }
@@ -233,12 +236,13 @@ export class MercadolibreShipmentsService {
         throw new BadRequestException('Pedido no disponible para esta cuenta');
       }
       const buyerName = shipmentBuyerName(raw);
-      if (buyerName) return { buyerName, recipientName: null };
+      const buyerNickname = shipmentBuyerNickname(raw);
+      if (buyerName) return { buyerName, buyerNickname, recipientName: null };
       const shipmentId = isObject(raw.shipping) ? id(raw.shipping.id) : null;
-      if (!shipmentId) return { buyerName: null, recipientName: null };
+      if (!shipmentId) return { buyerName: null, buyerNickname, recipientName: null };
       const shipment = await this.api.get<unknown>('/shipments/' + shipmentId, accessToken, undefined, { timeoutMs: 6000, formatNew: true });
       if (!isObject(shipment) || id(shipment.id) !== shipmentId) throw new BadGatewayException('Respuesta de envío inválida');
-      return { buyerName: null, recipientName: shipmentRecipientName(shipment) };
+      return { buyerName: null, buyerNickname, recipientName: shipmentRecipientName(shipment) };
     });
   }
 

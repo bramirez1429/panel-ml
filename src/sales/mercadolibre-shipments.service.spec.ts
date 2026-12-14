@@ -1,10 +1,12 @@
-import { shipmentBuyerName, shipmentRecipientName, groupLiveOrders, shipmentLogistic, shipmentStage, shouldFetchShipmentSla, terminalShipmentDate } from './mercadolibre-shipments.service';
+import { shipmentBuyerNickname, shipmentBuyerName, shipmentRecipientName, groupLiveOrders, shipmentLogistic, shipmentStage, shouldFetchShipmentSla, terminalShipmentDate } from './mercadolibre-shipments.service';
 
 describe('gestión de envíos', () => {
   const today = '2026-11-25';
   it('conserva el nombre informado y distingue comprador de destinatario', () => {
     expect(shipmentBuyerName({ buyer: { first_name: 'Ana', last_name: 'Pérez' } })).toBe('Ana Pérez');
     expect(shipmentBuyerName({ buyer: { nickname: 'usuario' } })).toBeNull();
+    expect(shipmentBuyerNickname({ buyer: { nickname: ' usuario ' } })).toBe('usuario');
+    expect(shipmentBuyerNickname({ buyer: { first_name: 'Ana' } })).toBeNull();
     expect(shipmentRecipientName({ receiver_address: { receiver_name: 'María Pérez' } })).toBe('María Pérez');
     expect(shipmentRecipientName({ destination: { receiver_name: 'Ana Pérez' } })).toBe('Ana Pérez');
     expect(shipmentRecipientName({ destination: {}, receiver_address: { receiver_name: 'María Pérez' } })).toBe('María Pérez');
@@ -35,7 +37,7 @@ describe('gestión de envíos', () => {
     expect(shouldFetchShipmentSla('unknown', 'drop_off')).toBe(false);
   });
   it('agrupa dos órdenes en un solo paquete, sin duplicar registros', () => {
-    const first = { orderId: '1', shipmentId: '100', soldAt: '2026-11-24T23:00:00Z', lines: [], buyerName: null, cancelled: false, cancelledAt: null, completedAt: null };
+    const first = { orderId: '1', shipmentId: '100', soldAt: '2026-11-24T23:00:00Z', lines: [], buyerName: null, buyerNickname: null, cancelled: false, cancelledAt: null, completedAt: null };
     const second = { ...first, orderId: '2' };
     expect(groupLiveOrders([first, second, first])).toHaveLength(1);
     expect(groupLiveOrders([first, second, first])[0].orders).toHaveLength(2);
