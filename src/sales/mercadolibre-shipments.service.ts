@@ -49,6 +49,10 @@ export function shouldFetchShipmentSla(status: string | null, logistic: string |
     (PENDING.has(status) || TRANSIT.has(status) || FINAL.has(status)));
 }
 
+/** Fecha real de despacho informada por Mercado Libre, no el plazo SLA. */
+export function shipmentDispatchedAt(raw: Record<string, unknown>): string | null {
+  return isObject(raw.status_history) ? iso(raw.status_history.date_shipped) : null;
+}
 export function terminalShipmentDate(raw: Record<string, unknown>, status: string | null): string | null {
   if (!status || !FINAL.has(status) || !isObject(raw.status_history)) return null;
   return iso(raw.status_history['date_' + status]);
@@ -188,6 +192,7 @@ export class MercadolibreShipmentsService {
         let deadline: string | null = null, slaStatus: string | null = null;
         let issue: string | null = null;
         let terminalAt: string | null = null;
+        let dispatchedAt: string | null = null;
         let recipientName: string | null = null;
         if (group.orders.every(o => o.cancelled)) {
           status = 'cancelled';
@@ -208,6 +213,7 @@ export class MercadolibreShipmentsService {
             if (!isObject(raw)) throw new Error('invalid shipment');
             status = text(raw.status); substatus = text(raw.substatus); logistic = shipmentLogistic(raw);
             terminalAt = terminalShipmentDate(raw, status);
+            dispatchedAt = shipmentDispatchedAt(raw);
             recipientName = shipmentRecipientName(raw);
             if (shouldFetchShipmentSla(status, logistic)) {
               try {
@@ -219,7 +225,7 @@ export class MercadolibreShipmentsService {
             if (!status) issue = 'Estado de envío no disponible';
           } catch { issue = 'No se pudo consultar el envío'; }
         }
-        return { ...group, status, substatus, logistic, deadline, slaStatus, issue, terminalAt, recipientName,
+        return { ...group, status, substatus, logistic, deadline, slaStatus, issue, terminalAt, dispatchedAt, recipientName,
           stage: shipmentStage(status, logistic, deadline, today, substatus) };
       };
       const shipments: Awaited<ReturnType<typeof resolveGroup>>[] = [];

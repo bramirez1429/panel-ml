@@ -1,4 +1,4 @@
-import { shipmentBuyerNickname, shipmentBuyerName, shipmentRecipientName, groupLiveOrders, shipmentLogistic, shipmentStage, shouldFetchShipmentSla, terminalShipmentDate } from './mercadolibre-shipments.service';
+import { shipmentDispatchedAt, shipmentBuyerNickname, shipmentBuyerName, shipmentRecipientName, groupLiveOrders, shipmentLogistic, shipmentStage, shouldFetchShipmentSla, terminalShipmentDate } from './mercadolibre-shipments.service';
 
 describe('gestión de envíos', () => {
   const today = '2026-11-25';
@@ -24,6 +24,14 @@ describe('gestión de envíos', () => {
     expect(shipmentStage('shipped', 'self_service', null, today)).toBe('TRANSIT');
     expect(shipmentStage('delivered', 'drop_off', null, today)).toBe('FINISHED');
     expect(shipmentStage('handling', 'fulfillment', null, today)).toBe('MANAGED');
+  });
+  it('reconoce el escaneo de entrega al operador y conserva la fecha real de despacho', () => {
+    for (const substatus of ['picked_up', 'authorized_by_carrier', 'in_hub', 'dropped_off']) {
+      expect(shipmentStage('ready_to_ship', 'drop_off', null, today, substatus)).toBe('TRANSIT');
+    }
+    expect(shipmentStage('ready_to_ship', 'self_service', '2026-11-25T20:00:00Z', today, 'printed')).toBe('TODAY');
+    expect(shipmentDispatchedAt({ status_history: { date_shipped: '2026-11-25T12:00:00Z' } })).toBe('2026-11-25T12:00:00.000Z');
+    expect(shipmentDispatchedAt({ status_history: { date_ready_to_ship: '2026-11-25T12:00:00Z' } })).toBeNull();
   });
   it('recupera el SLA de envíos despachados y finalizados sin cambiar su etapa', () => {
     for (const status of ['pending', 'handling', 'ready_to_ship', 'shipped', 'in_transit', 'delivered', 'not_delivered', 'returned']) {
