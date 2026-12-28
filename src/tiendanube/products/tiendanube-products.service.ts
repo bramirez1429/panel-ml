@@ -86,6 +86,54 @@ export class TiendanubeProductsService {
     };
   }
 
+  private async productAccess(userId: string, productId: string) {
+    if (!/^[1-9]\d*$/.test(productId) || !Number.isSafeInteger(Number(productId))) {
+      throw new BadRequestException('ID de producto inválido');
+    }
+    const connection = await this.connectionRepository.findCredentialsByUserId(userId);
+    if (!connection?.accessToken.trim()) {
+      throw new UnauthorizedException('Primero conectá Tiendanube');
+    }
+    return connection;
+  }
+
+  async catalogProduct(userId: string, productId: string) {
+    const { storeId, accessToken } = await this.productAccess(userId, productId);
+    const product = await this.apiService.get<unknown>(storeId, '/products/' + productId, accessToken);
+    const products = TiendanubeProductMapper.mapCatalogList([product]);
+    if (String(products[0]?.id) !== productId) throw new BadGatewayException('Producto sin confirmar');
+    return { products, page: 1, hasMore: false, total: 1 };
+  }
+
+  async updateVariantSku(userId: string, productId: string, variantId: string, body: unknown) {
+    if (!/^[1-9]\d*$/.test(variantId) || !Number.isSafeInteger(Number(variantId)) ||
+        !isRecord(body) || typeof body.sku !== 'string' || !body.sku.trim() ||
+        (body.expectedSku !== null && typeof body.expectedSku !== 'string')) {
+      throw new BadRequestException('Variante o SKU inválido');
+    }
+    const sku = body.sku.trim();
+    const { storeId, accessToken } = await this.productAccess(userId, productId);
+    const path = '/products/' + productId + '/variants/' + variantId;
+    const readSku = async () => {
+      const variant = await this.apiService.get<unknown>(storeId, path, accessToken);
+      if (!isRecord(variant) || String(variant.id) !== variantId ||
+          String(variant.product_id) !== productId || !('sku' in variant) ||
+          (variant.sku !== null && typeof variant.sku !== 'string')) {
+        throw new BadGatewayException('No se pudo verificar la variante de Tiendanube');
+      }
+      return parseSku(variant.sku);
+    };
+    const current = await readSku();
+    if (current !== sku) {
+      if (current !== parseSku(body.expectedSku)) {
+        throw new ConflictException('El SKU cambió en Tiendanube. Volvé a buscar.');
+      }
+      await this.apiService.put<unknown>(storeId, path, { sku }, accessToken);
+      if ((await readSku()) !== sku) throw new BadGatewayException('Tiendanube no confirmó el SKU');
+    }
+    return { productId, variantId, sku };
+  }
+
   async getByMercadolibreItem(
     userId: string,
     itemId: unknown,
