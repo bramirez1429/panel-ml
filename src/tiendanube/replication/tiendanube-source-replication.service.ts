@@ -138,10 +138,10 @@ export class TiendanubeSourceReplicationService {
       await this.connectionRepository.findOwnedCredentialsByUserId(userId);
     if (!tnConnection?.accessToken.trim())
       throw new UnauthorizedException('Primero conectá Tiendanube');
-    if (options) {
+    for (const categoryId of options ? selectedCategories(options) : []) {
       const category = await this.api.get<unknown>(
         tnConnection.storeId,
-        `/categories/${options.categoryId}`,
+        `/categories/${categoryId}`,
         tnConnection.accessToken,
       );
       if (!category || typeof category !== 'object')
@@ -217,7 +217,7 @@ export class TiendanubeSourceReplicationService {
         };
       }
       if (this.existingProductSync) {
-        await this.existingProductSync.sync(tnConnection, productId, payload);
+        await this.existingProductSync.sync(tnConnection, productId, payload, options?.copyStock !== false);
       } else {
         await this.api.put(
           tnConnection.storeId,
@@ -291,6 +291,10 @@ function migrationReadOptions() {
   return { timeoutMs: MERCADOLIBRE_MIGRATION_READ_TIMEOUT_MS };
 }
 
+function selectedCategories(options: TiendanubeReplicationOptions): number[] {
+  return [...new Set([options.categoryId, ...(options.categoryIds ?? [])])];
+}
+
 function applyReplicationOptions(
   product: TiendanubeCreateProductDto,
   options: TiendanubeReplicationOptions,
@@ -303,10 +307,23 @@ function applyReplicationOptions(
     ...(options.title !== undefined
       ? { name: { es: requireTitle(options.title) } }
       : {}),
-    categories: [options.categoryId],
-    variants: product.variants.map((variant) =>
-      applyVariantPrices(variant, price, promotionalPrice),
-    ),
+    categories: selectedCategories(options),
+    brand: 'SAEL',
+    ...(options.publish != null
+      ? { visibility: options.publish ? 'visible' : 'hidden' }
+      : {}),
+    ...(options.copyImages === false ? { images: [] } : {}),
+    ...(options.copyDescription === false ? { description: undefined } : {}),
+    seo_title: options.seoTitle?.trim() ? { es: options.seoTitle.trim() } : undefined,
+    seo_description: options.seoDescription?.trim()
+      ? { es: options.seoDescription.trim() }
+      : undefined,
+    variants: product.variants.map((variant) => ({
+      ...applyVariantPrices(variant, price, promotionalPrice),
+      ...(options.copySku === false ? { sku: undefined } : {}),
+      ...(options.copyImages === false ? { imageSrc: undefined, image_id: undefined } : {}),
+      ...(options.copyStock === false ? { stock: 0 } : {}),
+    })),
     ...(options.tagMode === 'OVERRIDE'
       ? { tags: normalizeTags(options.tags) }
       : {}),

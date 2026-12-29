@@ -17,10 +17,13 @@ export class TiendanubeExistingProductSyncService {
     connection: TiendanubeConnectionCredentials,
     productId: string,
     source: TiendanubeCreateProductDto,
+    copyStock = true,
   ): Promise<void> {
     await this.syncBaseProduct(connection, productId, source);
-    const imageIds = await this.syncImages(connection, productId, source);
-    await this.syncVariants(connection, productId, source, imageIds);
+    const imageIds = source.images.length
+      ? await this.syncImages(connection, productId, source)
+      : new Map<string, string>();
+    await this.syncVariants(connection, productId, source, imageIds, copyStock);
   }
 
   private async syncBaseProduct(
@@ -54,12 +57,19 @@ export class TiendanubeExistingProductSyncService {
     productId: string,
     source: TiendanubeCreateProductDto,
     imageIds: ReadonlyMap<string, string>,
+    copyStock: boolean,
   ): Promise<void> {
     const path = `/products/${encodeURIComponent(productId)}/variants`;
+    const prepare = (variant: TiendanubeCreateProductVariantDto) => {
+      const data = toApiVariant(variant, imageIds);
+      if (copyStock) return data;
+      const { stock, stock_management, ...rest } = data;
+      void stock;
+      void stock_management;
+      return rest;
+    };
     if (source.attributes.length > 0 || source.variants.length !== 1) {
-      const withImages = source.variants.map((variant) =>
-        toApiVariant(variant, imageIds),
-      );
+      const withImages = source.variants.map(prepare);
       await this.api.put(
         connection.storeId,
         path,
@@ -81,7 +91,7 @@ export class TiendanubeExistingProductSyncService {
     await this.api.put(
       connection.storeId,
       `${path}/${encodeURIComponent(variantId)}`,
-      toApiVariant(source.variants[0], imageIds),
+      prepare(source.variants[0]),
       connection.accessToken,
     );
   }

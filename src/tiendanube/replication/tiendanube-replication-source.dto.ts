@@ -1,5 +1,8 @@
 import {
   ArrayMinSize,
+  ArrayMaxSize,
+  IsBoolean,
+  MaxLength,
   IsArray,
   IsEnum,
   IsInt,
@@ -50,6 +53,44 @@ export class TiendanubeReplicationOptionsDto {
   @IsInt()
   @Min(1)
   categoryId!: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(30)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  categoryIds?: number[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(70)
+  seoTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  seoDescription?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  copyImages?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  copyDescription?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  copySku?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  copyStock?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  publish?: boolean;
 
   @IsEnum(TiendanubeTagMode)
   tagMode!: TiendanubeTagMode;

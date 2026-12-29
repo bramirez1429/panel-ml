@@ -62,8 +62,8 @@ export type TiendanubeCreateProductDto = Readonly<{
   brand?: string;
   categories?: readonly number[];
   tags?: string;
-  seo_title?: string;
-  seo_description?: string;
+  seo_title?: string | TiendanubeLocalizedValueDto;
+  seo_description?: string | TiendanubeLocalizedValueDto;
 }>;
 
 export type TiendanubeReplicationOptions = Readonly<{
@@ -72,6 +72,14 @@ export type TiendanubeReplicationOptions = Readonly<{
   price?: number;
   promotionalPrice?: number;
   categoryId: number;
+  categoryIds?: number[];
+  seoTitle?: string;
+  seoDescription?: string;
+  copyImages?: boolean;
+  copyDescription?: boolean;
+  copySku?: boolean;
+  copyStock?: boolean;
+  publish?: boolean;
   tagMode: 'KEEP_SOURCE' | 'OVERRIDE';
   tags?: string[];
 }>;
@@ -84,6 +92,6 @@ export type TiendanubeUpdateProductDto = Readonly<{
   brand?: string;
   categories?: readonly number[];
   tags?: string;
-  seo_title?: string;
-  seo_description?: string;
+  seo_title?: string | TiendanubeLocalizedValueDto;
+  seo_description?: string | TiendanubeLocalizedValueDto;
 }>;

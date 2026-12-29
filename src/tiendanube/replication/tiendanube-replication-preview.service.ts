@@ -9,6 +9,8 @@ export type TiendanubeReplicationPreview = Readonly<{
   priceFrom: number | null;
   priceTo: number | null;
   tags: string[];
+  thumbnailUrl: string | null;
+  variants: { label: string; sku: string | null; stock: number; price: number }[];
 }>;
 
 @Injectable()
@@ -27,6 +29,13 @@ export class TiendanubeReplicationPreviewService {
     return {
       sourceKey,
       title: product.title,
+      thumbnailUrl: product.images[0] ?? null,
+      variants: product.variants.map((variant) => ({
+        label: variant.values.map(({ value }) => value).join(' · ') || 'Única',
+        sku: variant.sku,
+        stock: variant.stock,
+        price: variant.price,
+      })),
       priceFrom: prices.length ? Math.min(...prices) : null,
       priceTo: prices.length ? Math.max(...prices) : null,
       tags: [...(product.tags ?? [])],
