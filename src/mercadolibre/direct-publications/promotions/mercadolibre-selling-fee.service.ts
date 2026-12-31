@@ -81,6 +81,19 @@ export class MercadoLibreSellingFeeService {
     accessToken: string,
     sellerId?: number,
   ): Promise<SellingFeeResult | null> {
+    const quote = await this.quote(request, accessToken, sellerId);
+    if (!quote.ok) return null;
+    return { saleFeeAmount: quote.saleFeeAmount, estimatedNetAmount: quote.estimatedNetAmount };
+  }
+
+  async quote(
+    request: SellingFeeRequest,
+    accessToken: string,
+    sellerId?: number,
+  ): Promise<
+    | ({ ok: true; shippingCostAmount: number } & SellingFeeResult)
+    | { ok: false; reason: 'commission' | 'shipping' }
+  > {
     const candidate = request.candidate;
     const effectivePrice = request.effectivePrice;
 
@@ -122,7 +135,7 @@ export class MercadoLibreSellingFeeService {
       const saleFeeAmount = findSaleFee(response);
 
       if (saleFeeAmount === null) {
-        return null;
+        return { ok: false, reason: 'commission' };
       }
 
       const shippingCostAmount =
@@ -139,23 +152,22 @@ export class MercadoLibreSellingFeeService {
        * null antes que mostrar un "Recibís"
        * incorrectamente alto.
        */
-      if (
-        candidate.freeShipping === true &&
-        shippingCostAmount === null
-      ) {
-        return null;
+      if (shippingCostAmount === null) {
+        return { ok: false, reason: 'shipping' };
       }
 
       return {
+        ok: true,
+        shippingCostAmount,
         saleFeeAmount,
         estimatedNetAmount: roundMoney(
           effectivePrice -
             saleFeeAmount -
-            (shippingCostAmount ?? 0),
+            shippingCostAmount,
         ),
       };
     } catch {
-      return null;
+      return { ok: false, reason: 'commission' };
     }
   }
 

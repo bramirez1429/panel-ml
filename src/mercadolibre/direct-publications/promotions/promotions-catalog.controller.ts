@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -136,6 +137,15 @@ export class PromotionsCatalogController {
     @Param('jobId', ParseUUIDPipe) jobId: string,
   ) {
     return this.bulkJobService.getStatus(user.id, jobId);
+  }
+
+  @Get(':itemId/cotizacion')
+  quote(@Param('itemId') itemId: string, @Query('price') price: string) {
+    if (!/^MLA\d+$/.test(itemId) || typeof price !== 'string' ||
+        !/^\d{1,12}(\.\d{1,2})?$/.test(price) || Number(price) <= 0) {
+      throw new BadRequestException('Publicación o precio inválido');
+    }
+    return this.optionsService.quote(itemId, Number(price));
   }
 
   @Get(':itemId/opciones')

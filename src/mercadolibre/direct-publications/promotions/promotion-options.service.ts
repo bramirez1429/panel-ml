@@ -61,6 +61,27 @@ export class PromotionOptionsService {
       MercadoLibreSellingFeeService,
   ) {}
 
+  async quote(itemId: string, price: number) {
+    const connection = await this.tokenService.getSharedStoredConnection();
+    const token = await this.tokenService.getSharedValidAccessToken(connection);
+    const item = await this.itemsService.getOne(itemId, token);
+    const candidate = toPromotionCandidate(item);
+    if (!candidate?.listingTypeId) return { ok: false, reason: 'publication' } as const;
+    if (candidate.freeShipping == null) return { ok: false, reason: 'shipping' } as const;
+
+    const result = await this.sellingFeeService.quote(
+      { candidate, effectivePrice: price, shippingPrice: price },
+      token,
+      connection.seller_id,
+    );
+    if (!result.ok) return result;
+    return {
+      ...result,
+      incompleteLogistics: !candidate.logisticType || !candidate.shippingMode ||
+        !candidate.billableWeight,
+    };
+  }
+
   async getOptions(
     userId: string,
     itemId: string,

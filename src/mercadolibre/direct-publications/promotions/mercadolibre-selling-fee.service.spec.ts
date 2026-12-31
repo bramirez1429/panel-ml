@@ -4,6 +4,16 @@ import { MercadoLibreSellingFeeService } from './mercadolibre-selling-fee.servic
 import type { SellingFeeRequest } from './mercadolibre-selling-fee.service';
 
 describe('MercadoLibreSellingFeeService', () => {
+  it('distingue falta de comisión y falta de envío en la cotización', async () => {
+    const api = { get: jest.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([{ sale_fee_amount: 25 }]) };
+    const service = new MercadoLibreSellingFeeService(api as unknown as MercadolibreApiService);
+    const request = match();
+    await expect(service.quote(request, 'token')).resolves.toEqual({ ok: false, reason: 'commission' });
+    await expect(service.quote({
+      ...request, candidate: { ...request.candidate, freeShipping: true },
+    }, 'token')).resolves.toEqual({ ok: false, reason: 'shipping' });
+  });
+
   it('consulta listing_prices con el precio efectivo y calcula estimatedNetAmount', async () => {
     const api = { get: jest.fn().mockResolvedValue([{ sale_fee_amount: 25 }]) };
     const service = new MercadoLibreSellingFeeService(
